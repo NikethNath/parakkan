@@ -3,15 +3,18 @@ import { requireManager } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { dayBoundsUTC, dayLabel, inr, istDateTimeShort, istToday, toNum } from "@/lib/format";
 import { shortExcessLabel } from "@/lib/calc";
-import { cashMatches, cashVisibleToManager } from "@/lib/cashCheck";
+import { cashMatches } from "@/lib/cashCheck";
+import { WITH_LINES } from "@/lib/entryEdit";
+import { asManagerSees, PENDING_REQUESTS } from "@/lib/managerView";
 import { rangeOrRecent } from "@/lib/dateRange";
 import DateRangeForm from "@/components/DateRangeForm";
 
 const include = {
+  ...WITH_LINES,
   employee: { select: { name: true } },
   partner: { select: { name: true } },
   cashCount: { select: { amount: true } },
-  requests: { where: { status: "PENDING" as const }, select: { id: true } },
+  requests: PENDING_REQUESTS,
 };
 
 const day = (d: Date) =>
@@ -48,6 +51,13 @@ export default async function ManagerSubmissions({
       : { text: "Doesn't match", cls: "text-red-600 dark:text-red-400" };
   };
 
+  const rows = entries.map((e) => ({ e, seen: asManagerSees(e) }));
+  const results = rows.map((r) => r.seen.totals.shortExcess);
+  const excess = results.filter((v) => v > 0).reduce((n, v) => n + v, 0);
+  const short = results.filter((v) => v < 0).reduce((n, v) => n - v, 0);
+  const net = excess - short;
+  const changed = rows.filter((r) => r.seen.pending).length;
+
   return (
     <>
       {waiting.length > 0 && (
@@ -80,6 +90,24 @@ export default async function ManagerSubmissions({
 
       <DateRangeForm from={lo} to={hi} max={istToday()} />
 
+      <div>
+        <div className="grid grid-cols-3 gap-3" data-testid="manager-totals">
+          <Card label="Total excess" value={inr(excess)} tone="emerald" />
+          <Card label="Total short" value={inr(short)} tone="red" />
+          <Card
+            label={net > 0 ? "Net excess" : net < 0 ? "Net short" : "Net"}
+            value={inr(Math.abs(net))}
+            tone={net < 0 ? "red" : "emerald"}
+          />
+        </div>
+        {changed > 0 && (
+          <p className="mt-2 px-1 text-xs text-amber-700 dark:text-amber-300">
+            Includes your changes on {changed} sheet{changed === 1 ? "" : "s"}, still waiting for an
+            admin. Only you see these totals.
+          </p>
+        )}
+      </div>
+
       <section className="rounded-xl bg-surface p-4 shadow-soft ring-1 ring-border">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">
           Submissions · {dayLabel(lo)} – {dayLabel(hi)}
@@ -101,8 +129,8 @@ export default async function ManagerSubmissions({
                 </tr>
               </thead>
               <tbody>
-                {entries.map((e) => {
-                  const se = toNum(e.shortExcess);
+                {rows.map(({ e, seen }) => {
+                  const se = seen.totals.shortExcess;
                   const lbl = shortExcessLabel(se);
                   const s = state(e);
                   return (
@@ -115,9 +143,7 @@ export default async function ManagerSubmissions({
                       </td>
                       <td className="px-2 py-1.5">{e.product}</td>
                       <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">
-                        {!cashVisibleToManager(e) ? (
-                          <span className="text-xs text-faint">after the count</span>
-                        ) : lbl === "BALANCED" ? (
+                        {lbl === "BALANCED" ? (
                           "—"
                         ) : (
                           <span
@@ -130,13 +156,18 @@ export default async function ManagerSubmissions({
                             {lbl} {inr(Math.abs(se))}
                           </span>
                         )}
+                        {seen.pending && (
+                          <span className="block text-xs text-muted">
+                            on the sheet: {inr(toNum(e.shortExcess))}
+                          </span>
+                        )}
                       </td>
                       <td className="whitespace-nowrap px-2 py-1.5 text-xs text-muted">
                         {istDateTimeShort(e.submittedAt)}
                       </td>
                       <td className={"whitespace-nowrap px-2 py-1.5 text-xs font-medium " + s.cls}>
                         {s.text}
-                        {e.requests.length > 0 && (
+                        {seen.pending && (
                           <span className="block font-normal text-muted">change requested</span>
                         )}
                       </td>
@@ -157,5 +188,23 @@ export default async function ManagerSubmissions({
         )}
       </section>
     </>
+  );
+}
+
+function Card({ label, value, tone }: { label: string; value: string; tone: "emerald" | "red" }) {
+  return (
+    <div className="min-w-0 rounded-xl bg-surface p-3 shadow-soft ring-1 ring-border sm:p-4">
+      <p className="text-xs text-muted">{label}</p>
+      <p
+        className={
+          "mt-1 break-words text-base font-bold sm:text-2xl " +
+          (tone === "emerald"
+            ? "text-emerald-600 dark:text-emerald-400"
+            : "text-red-600 dark:text-red-400")
+        }
+      >
+        {value}
+      </p>
+    </div>
   );
 }

@@ -5,11 +5,6 @@ import { toNum } from "@/lib/format";
 export const cashMatches = (counted: unknown, sheetCash: unknown): boolean =>
   Math.round(toNum(counted) * 100) === Math.round(toNum(sheetCash) * 100);
 
-/** A manager sees a sheet's cash and short/excess only once they have committed
- *  to a count (or the sheet is settled) — otherwise the count proves nothing. */
-export const cashVisibleToManager = (e: { status: string; cashCount: unknown | null }): boolean =>
-  e.status === "VERIFIED" || e.cashCount != null;
-
 /** Nobody checks cash on a sheet they had a hand in. */
 export const isOwnSheet = (
   e: { employeeId: number; partnerId: number | null; enteredById: number | null },

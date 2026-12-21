@@ -43,11 +43,13 @@ against the oil company's official records and the bank statement, and audited.
 
 **For the manager:**
 
-- Sees every sheet, but can't change a figure. They count the cash for each sheet
-  **before** the app shows what the sheet says, and can verify it only if the two
-  agree. A count can be entered once; a mismatch is settled by the staff member
-  correcting their own sheet, or by a change request an admin accepts.
-- Salary, bank, and CRIS comparisons are not shown.
+- Sees every sheet in full and can edit it, but the edit goes to an admin as a
+  request. Until it is accepted, only the manager's own screens and totals show it.
+- Counts the cash for each sheet and can verify it only if the count agrees with
+  the sheet. A count can be entered once; a mismatch is settled by the staff member
+  correcting their own sheet, or by an accepted request.
+- Can add employees, but not edit or remove accounts. Salary, bank, and CRIS
+  comparisons are not shown.
 
 **For the owner/admin:**
 

@@ -52,8 +52,8 @@ export function CashCountForm({ id }: { id: number }) {
         />
       </label>
       <p className="text-xs text-muted">
-        Count all the notes and coins first. The sheet&apos;s own cash figure appears after you save,
-        and you can&apos;t change your count afterwards.
+        Count all the notes and coins. The sheet is verified only if this matches its cash, and you
+        can&apos;t change your count afterwards.
       </p>
       {err && <p className="text-sm text-red-600 dark:text-red-400">{err}</p>}
       <button

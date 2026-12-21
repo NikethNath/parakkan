@@ -14,7 +14,7 @@ const createSchema = z.object({
 
 export async function POST(req: Request) {
   const user = await getSessionUser();
-  if (!user || user.role !== "ADMIN") {
+  if (!user || (user.role !== "ADMIN" && user.role !== "MANAGER")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const body = await req.json().catch(() => null);
@@ -26,9 +26,26 @@ export async function POST(req: Request) {
     );
   }
   const { password, ...rest } = parsed.data;
+  if (user.role === "MANAGER") {
+    // A manager may add employees and nothing else — above all not an admin.
+    if (rest.role !== "EMPLOYEE") {
+      return NextResponse.json({ error: "You can only add employees." }, { status: 403 });
+    }
+    // Two accounts for one person would split their short/excess between them.
+    const sameName = await prisma.user.findFirst({
+      where: { name: { equals: rest.name, mode: "insensitive" }, archivedAt: null },
+      select: { id: true },
+    });
+    if (sameName) {
+      return NextResponse.json(
+        { error: `${rest.name} already has an account. If this is someone else, add an initial to the name.` },
+        { status: 409 },
+      );
+    }
+  }
   try {
     const created = await prisma.user.create({
-      data: { ...rest, passwordHash: await hashPassword(password) },
+      data: { ...rest, passwordHash: await hashPassword(password), createdById: user.uid },
       select: { id: true },
     });
     return NextResponse.json({ ok: true, id: created.id });

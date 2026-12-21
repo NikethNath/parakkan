@@ -5,10 +5,14 @@ import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { idFrom } from "@/lib/documentApi";
 import { figuresOf, prepareEdit, WITH_LINES } from "@/lib/entryEdit";
-import { cashVisibleToManager, lockEntry } from "@/lib/cashCheck";
+import { lockEntry } from "@/lib/cashCheck";
 import { sheetKey } from "@/lib/sheetDiff";
 
-const schema = z.object({ reason: z.string().trim().min(5).max(500) });
+const schema = z.object({
+  reason: z.string().trim().min(5).max(500),
+  // The sheet as it was when the manager opened it.
+  baseKey: z.string(),
+});
 
 /** A manager asks for a correction. Nothing on the sheet changes here. */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -30,11 +34,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
   const entry = await prisma.dailyEntry.findUnique({
     where: { id },
-    include: { ...WITH_LINES, cashCount: true },
+    include: WITH_LINES,
   });
   if (!entry) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (!cashVisibleToManager(entry)) {
-    return NextResponse.json({ error: "Count the cash before asking for a change." }, { status: 400 });
+  // Otherwise the request would quietly put back whatever changed since.
+  const baseKey = sheetKey(figuresOf(entry));
+  if (parsed.data.baseKey !== baseKey) {
+    return NextResponse.json(
+      { error: "This sheet was changed while you had it open. Reload the page and make your change again." },
+      { status: 409 },
+    );
   }
 
   const edit = await prepareEdit(entry, body, { full: true });
@@ -45,7 +54,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     return NextResponse.json({ error: "Nothing was changed." }, { status: 400 });
   }
 
-  const baseKey = sheetKey(figuresOf(entry));
   try {
     const res = await prisma.$transaction(async (tx) => {
       await lockEntry(tx, id); // two taps can't open two requests

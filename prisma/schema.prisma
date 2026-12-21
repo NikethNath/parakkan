@@ -73,6 +73,11 @@ model User {
   joinedOn      DateTime  @default(now())
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+  // Who added this account. A manager can add employees, so the admin can see
+  // which ones they made. Null = from before this was recorded.
+  createdBy     User?     @relation("AddedStaff", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById   Int?
+  addedStaff    User[]    @relation("AddedStaff")
 
   entries          DailyEntry[]      @relation("EmployeeEntries")
   partnerEntries   DailyEntry[]      @relation("PartnerEntries")

@@ -98,7 +98,8 @@ export default function DailyEntryForm({
   startLocked = false,
   deleteSlot,
   employees = [],
-  requestChange = false,
+  requestChange,
+  readOnly = false,
 }: {
   mode?: "create" | "edit";
   entryId?: number;
@@ -108,8 +109,11 @@ export default function DailyEntryForm({
   startLocked?: boolean;
   deleteSlot?: React.ReactNode;
   employees?: { id: number; name: string }[];
-  /** Manager: send the edited figures to an admin instead of saving them. */
-  requestChange?: boolean;
+  /** Manager: send the edited figures to an admin instead of saving them.
+   *  `baseKey` identifies the sheet they were made on (see sheetDiff.ts). */
+  requestChange?: { baseKey: string };
+  /** View only, with no way to unlock (a change is already waiting). */
+  readOnly?: boolean;
 } = {}) {
   const router = useRouter();
   const [form, setForm] = useState<FormState>(() => ({
@@ -126,7 +130,7 @@ export default function DailyEntryForm({
   const [reason, setReason] = useState("");
   // Admin entries open read-only so a value can't be nudged by accident; the
   // Edit button unlocks the form.
-  const [locked, setLocked] = useState(startLocked);
+  const [locked, setLocked] = useState(startLocked || readOnly);
   // Employees get a "review before submit" confirmation step (catches accidental
   // and incomplete submits); admins save directly.
   const needsConfirm = !admin;
@@ -240,7 +244,7 @@ export default function DailyEntryForm({
       // Whose sheet this is: chosen on a new sheet, and reassignable by an
       // admin on an existing one (the server ignores it from an employee edit).
       ...(ownerChoice ? { employeeId: Number(ownerChoice) } : {}),
-      ...(requestChange ? { reason } : {}),
+      ...(requestChange ? { reason, baseKey: requestChange.baseKey } : {}),
     };
     try {
       const res = await fetch(
@@ -289,13 +293,7 @@ export default function DailyEntryForm({
       onFocus={handleFieldFocus}
       className="mx-auto max-w-2xl space-y-4 p-4 pb-40"
     >
-      {requestChange && (
-        <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 ring-1 ring-amber-300 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-500/30">
-          Change what is wrong, give the reason at the bottom and send it. The sheet stays as it is
-          until an admin accepts.
-        </div>
-      )}
-      {mode === "edit" && !requestChange && (
+      {mode === "edit" && !readOnly && (
         <div
           className={
             "flex flex-wrap items-center justify-between gap-2 rounded-xl p-3 text-sm ring-1 " +
@@ -317,11 +315,16 @@ export default function DailyEntryForm({
             </>
           ) : (
             <>
-              <span>✏️ Editing — make your changes, then “Save changes” below.</span>
+              <span>
+                {requestChange
+                  ? "✏️ Editing — the totals below follow your changes. The real sheet stays the same until an admin accepts."
+                  : "✏️ Editing — make your changes, then “Save changes” below."}
+              </span>
               <button
                 type="button"
                 onClick={() => {
                   resetToInitial();
+                  setReason("");
                   setLocked(true);
                 }}
                 className="rounded-lg border border-border px-4 py-1.5 font-medium text-foreground hover:bg-surface-2"
@@ -730,7 +733,7 @@ export default function DailyEntryForm({
       />
       </fieldset>
 
-      {requestChange && (
+      {requestChange && !locked && (
         <Section title="Reason for the change">
           <textarea
             value={reason}
@@ -784,7 +787,7 @@ export default function DailyEntryForm({
             </p>
           </div>
           <div className="flex items-center gap-3">
-            {locked ? (
+            {readOnly ? null : locked ? (
               <button
                 type="button"
                 onClick={unlock}

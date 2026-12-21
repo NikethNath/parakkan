@@ -1,10 +1,12 @@
 import type { DailyEntryInitial } from "@/components/DailyEntryForm";
 import { figuresOf, type EntryWithLines } from "@/lib/entryEdit";
+import type { SheetFigures } from "@/lib/sheetDiff";
 
 /** A stored sheet as the strings DailyEntryForm works in. */
-export function formInitial(entry: EntryWithLines): DailyEntryInitial {
-  const { oilLines, expenseLines, salaryLines, creditLines, employeeId, partnerId, ...f } =
-    figuresOf(entry);
+export const formInitial = (entry: EntryWithLines): DailyEntryInitial => figuresInitial(figuresOf(entry));
+
+export function figuresInitial(figures: SheetFigures): DailyEntryInitial {
+  const { oilLines, expenseLines, salaryLines, creditLines, employeeId, partnerId, ...f } = figures;
   const text = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, String(v)]));
   return {
     form: {

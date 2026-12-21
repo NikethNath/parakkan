@@ -12,6 +12,8 @@ export type Staff = {
   role: StaffRole;
   phone: string | null;
   active: boolean;
+  /** Set when a manager, not an admin, created the account. */
+  addedBy: string | null;
 };
 
 const roleLabel: Record<StaffRole, string> = {
@@ -226,7 +228,14 @@ export default function StaffManager({ initialStaff }: { initialStaff: Staff[] }
                   key={s.id}
                   className={"border-t border-border " + (s.active ? "" : "opacity-50")}
                 >
-                  <td className="px-2 py-1.5 font-medium text-foreground">{s.name}</td>
+                  <td className="px-2 py-1.5 font-medium text-foreground">
+                    {s.name}
+                    {s.addedBy && (
+                      <span className="block text-xs font-normal text-amber-700 dark:text-amber-300">
+                        added by {s.addedBy}
+                      </span>
+                    )}
+                  </td>
                   <td className="px-2 py-1.5 text-muted">{s.username}</td>
                   <td className="px-2 py-1.5">{roleLabel[s.role]}</td>
                   <td className="px-2 py-1.5">

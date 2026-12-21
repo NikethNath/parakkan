@@ -6,8 +6,7 @@ import { usePathname } from "next/navigation";
 const items = [
   { href: "/manager", label: "Submissions" },
   { href: "/manager/requests", label: "My requests" },
-  { href: "/manager/meter", label: "Meter" },
-  { href: "/manager/attendance", label: "Attendance" },
+  { href: "/manager/staff", label: "Staff" },
 ];
 
 export default function ManagerNav() {

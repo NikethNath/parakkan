@@ -111,6 +111,7 @@ export async function DELETE(
           changeRequests: true,
           decidedRequests: true,
           deletedSheets: true,
+          addedStaff: true,
         },
       },
     },
@@ -123,7 +124,8 @@ export async function DELETE(
   const records =
     c.entries + c.partnerEntries + c.verifiedEntries + c.attendance +
     c.audits + c.uploads + c.salaryPayments + c.recordedPayments +
-    c.cashCounts + c.changeRequests + c.decidedRequests + c.deletedSheets;
+    c.cashCounts + c.changeRequests + c.decidedRequests + c.deletedSheets +
+    c.addedStaff;
   if (records > 0) {
     // Archive: their sheets stay in the books under their name; the username
     // is mangled (kept unique) so a new hire can take the original one.
