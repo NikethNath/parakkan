@@ -1,8 +1,11 @@
+import { requireAdmin } from "@/lib/auth";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { inr, toNum, istDateTimeShort, istToday, isoDate, dayBoundsUTC, dayLabel } from "@/lib/format";
 import { shortExcessLabel } from "@/lib/calc";
+import { cashMatches } from "@/lib/cashCheck";
 import AutoSubmitDate from "@/components/AutoSubmitDate";
+import DeletedSheets from "@/components/DeletedSheets";
 
 const isDate = (s?: string) => /^\d{4}-\d{2}-\d{2}$/.test(s ?? "");
 
@@ -11,6 +14,7 @@ export default async function SubmissionsPage({
 }: {
   searchParams: Promise<{ from?: string; to?: string }>;
 }) {
+  await requireAdmin();
   const sp = await searchParams;
   const today = istToday();
 
@@ -48,6 +52,7 @@ export default async function SubmissionsPage({
     include: {
       employee: { select: { name: true } },
       partner: { select: { name: true } },
+      cashCount: { select: { amount: true, sheetCash: true } },
     },
   });
 
@@ -60,9 +65,21 @@ export default async function SubmissionsPage({
         include: {
       employee: { select: { name: true } },
       partner: { select: { name: true } },
+      cashCount: { select: { amount: true, sheetCash: true } },
     },
       })
     : [];
+
+  const [deleted, pendingRequests] = await Promise.all([
+    hasRange
+      ? prisma.deletedSheet.findMany({
+          where: { businessDate: { gte: dayBoundsUTC(lo).start, lt: dayBoundsUTC(hi).end } },
+          orderBy: { deletedAt: "desc" },
+          include: { deletedBy: { select: { name: true } } },
+        })
+      : [],
+    prisma.changeRequest.count({ where: { status: "PENDING" } }),
+  ]);
 
   const totalShort = entries
     .filter((e) => toNum(e.shortExcess) < 0)
@@ -75,6 +92,15 @@ export default async function SubmissionsPage({
 
   return (
     <>
+      {pendingRequests > 0 && (
+        <Link
+          href="/admin/requests"
+          className="block rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm font-semibold text-amber-800 shadow-soft hover:opacity-80 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+        >
+          {pendingRequests} change request{pendingRequests === 1 ? "" : "s"} from the manager waiting
+          for you →
+        </Link>
+      )}
       {future.length > 0 && (
         <section className="rounded-xl border border-red-300 bg-red-50 p-4 shadow-soft dark:border-red-500/30 dark:bg-red-500/10">
           <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold text-red-800 dark:text-red-300">
@@ -131,7 +157,13 @@ export default async function SubmissionsPage({
                       · {e.shift === "MORNING" ? "Morning" : "Evening"} · {e.employee.name}
                       {e.partner ? ` + ${e.partner.name}` : ""} · {e.product}
                     </span>
-                    <span className="flex items-center gap-2 whitespace-nowrap">
+                    <span className="flex flex-wrap items-center justify-end gap-2">
+                      {e.cashCount && !cashMatches(e.cashCount.amount, e.cashTotal) && (
+                        <span className="font-medium text-red-600 dark:text-red-400">
+                          manager&apos;s count is off by{" "}
+                          {inr(Math.abs(toNum(e.cashCount.amount) - toNum(e.cashTotal)))}
+                        </span>
+                      )}
                       {lbl !== "BALANCED" && (
                         <span
                           className={
@@ -269,6 +301,14 @@ export default async function SubmissionsPage({
                             —
                           </span>
                         )}
+                        {e.cashCount && !cashMatches(e.cashCount.amount, e.cashCount.sheetCash) && (
+                          <span
+                            title={`The manager counted ${inr(toNum(e.cashCount.amount))} when the sheet said ${inr(toNum(e.cashCount.sheetCash))}`}
+                            className="ml-1 text-amber-600 dark:text-amber-400"
+                          >
+                            ⚠
+                          </span>
+                        )}
                       </td>
                       <td className="px-2 py-1.5 text-right">
                         <Link
@@ -286,6 +326,7 @@ export default async function SubmissionsPage({
           </div>
             )}
           </section>
+          <DeletedSheets sheets={deleted} />
         </>
       )}
     </>

@@ -12,6 +12,7 @@ const isGroup = (i: Item): i is Group => "children" in i;
 
 const items: Item[] = [
   { href: "/admin", label: "Submissions", exact: true },
+  { href: "/admin/requests", label: "Requests" },
   { href: "/admin/reconcile", label: "GPay/POS" },
   { href: "/admin/cris", label: "CRIS" },
   { href: "/admin/credit", label: "Credit" },
@@ -43,7 +44,7 @@ const allLeaves: Leaf[] = items.flatMap((i) => (isGroup(i) ? i.children : [i]));
 const matches = (l: Leaf, path: string) =>
   l.exact ? path === l.href : path.startsWith(l.href);
 
-export default function AdminNav() {
+export default function AdminNav({ pendingRequests = 0 }: { pendingRequests?: number }) {
   const path = usePathname();
   const activeHref = allLeaves.find((l) => matches(l, path))?.href;
 
@@ -87,6 +88,11 @@ export default function AdminNav() {
             return (
               <Link key={item.href} href={linkHref(item.href)} className={tabCls(matches(item, path))}>
                 {item.label}
+                {item.href === "/admin/requests" && pendingRequests > 0 && (
+                  <span className="ml-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                    {pendingRequests}
+                  </span>
+                )}
               </Link>
             );
           }

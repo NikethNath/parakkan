@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { isoDate, istToday } from "@/lib/format";
 import AttendanceDay from "@/components/AttendanceDay";
@@ -10,6 +11,7 @@ export default async function EditAttendancePage({
 }: {
   searchParams: Promise<{ date?: string }>;
 }) {
+  await requireAdmin();
   const sp = await searchParams;
   const today = istToday();
   const date = isDate(sp.date) ? sp.date! : today;

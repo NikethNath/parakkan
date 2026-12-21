@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { crisStatus } from "@/lib/crisCreds";
 import { inr, isoDate, istToday, dayBoundsUTC, dayLabel, toNum } from "@/lib/format";
@@ -121,6 +122,7 @@ export default async function MeterPage({
 }: {
   searchParams: Promise<{ from?: string; to?: string; view?: string }>;
 }) {
+  await requireAdmin();
   const sp = await searchParams;
   const today = istToday();
   // Which reading to show: day openings (default), day closings, or the midday

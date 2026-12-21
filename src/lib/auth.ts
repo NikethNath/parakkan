@@ -1,8 +1,10 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import type { Role } from "@prisma/client";
+import { prisma } from "@/lib/db";
 
 const COOKIE = "hpcl_session";
 // Sessions are short, and absolute — not extended by activity, so a login left
@@ -11,7 +13,7 @@ const COOKIE = "hpcl_session";
 // the previous person's name. Employees get one shift's worth; admin and the
 // read-only accountant get a little longer for desk work, but not a workday.
 const EMPLOYEE_MAX_AGE = 60 * 60 * 2; // 2 hours
-const STAFF_MAX_AGE = 60 * 60 * 3; // 3 hours — admin + accountant
+const STAFF_MAX_AGE = 60 * 60 * 3; // 3 hours — admin, manager + accountant
 
 export const sessionMaxAge = (role: Role): number =>
   role === "EMPLOYEE" ? EMPLOYEE_MAX_AGE : STAFF_MAX_AGE;
@@ -60,22 +62,32 @@ export async function destroySession(): Promise<void> {
   jar.delete(COOKIE);
 }
 
-export async function getSessionUser(): Promise<SessionUser | null> {
+/**
+ * Who is signed in, checked against the staff list every time: a deactivated
+ * account stops working at once instead of when its cookie runs out, and a
+ * changed role needs a fresh login. Cached per page render.
+ */
+export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
   if (!token) return null;
+  let uid: number;
+  let role: unknown;
   try {
     const { payload } = await jwtVerify(token, secret());
-    return {
-      uid: Number(payload.uid),
-      role: payload.role as Role,
-      name: String(payload.name),
-      username: String(payload.username),
-    };
+    uid = Number(payload.uid);
+    role = payload.role;
   } catch {
     return null;
   }
-}
+  if (!Number.isInteger(uid)) return null;
+  const u = await prisma.user.findUnique({
+    where: { id: uid },
+    select: { id: true, role: true, name: true, username: true, active: true, archivedAt: true },
+  });
+  if (!u || !u.active || u.archivedAt || u.role !== role) return null;
+  return { uid: u.id, role: u.role, name: u.name, username: u.username };
+});
 
 /** Server-component guard: ensures a logged-in user or redirects to /login. */
 export async function requireUser(): Promise<SessionUser> {
@@ -86,13 +98,29 @@ export async function requireUser(): Promise<SessionUser> {
 
 /** Where each role lands after login (and when bounced off a page it can't see). */
 export function homeFor(role: Role): string {
-  return role === "ADMIN" ? "/admin" : role === "ACCOUNTANT" ? "/accounts" : "/employee";
+  switch (role) {
+    case "ADMIN":
+      return "/admin";
+    case "MANAGER":
+      return "/manager";
+    case "ACCOUNTANT":
+      return "/accounts";
+    default:
+      return "/employee";
+  }
 }
 
 /** Server-component guard: ensures an ADMIN or redirects. */
 export async function requireAdmin(): Promise<SessionUser> {
   const user = await requireUser();
   if (user.role !== "ADMIN") redirect(homeFor(user.role));
+  return user;
+}
+
+/** Server-component guard for the manager's area. Admins have their own. */
+export async function requireManager(): Promise<SessionUser> {
+  const user = await requireUser();
+  if (user.role !== "MANAGER") redirect(homeFor(user.role));
   return user;
 }
 

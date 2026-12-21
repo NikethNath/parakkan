@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { inr, toNum, isoDate, istToday, dayBoundsUTC, dayLabel } from "@/lib/format";
 import AutoSubmitDate from "@/components/AutoSubmitDate";
@@ -18,6 +19,7 @@ export default async function ExpensesPage({
 }: {
   searchParams: Promise<{ from?: string; to?: string }>;
 }) {
+  await requireAdmin();
   const sp = await searchParams;
   const today = istToday();
   // No default range for till expenses — pick a start and end date to load them.

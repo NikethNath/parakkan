@@ -1,7 +1,15 @@
+import { requireAdmin } from "@/lib/auth";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { toNum, isoDate, inr, istDateTime } from "@/lib/format";
-import DailyEntryForm, { type DailyEntryInitial } from "@/components/DailyEntryForm";
+import { toNum, inr, istDateTime } from "@/lib/format";
+import { cashMatches } from "@/lib/cashCheck";
+import { WITH_LINES } from "@/lib/entryEdit";
+import { formInitial } from "@/lib/entryForm";
+import DailyEntryForm from "@/components/DailyEntryForm";
+import { ClearCountButton } from "@/components/CashCountForm";
+import RequestCard, { REQUEST_INCLUDE } from "@/components/RequestCard";
+import SheetHistory, { HISTORY_INCLUDE } from "@/components/SheetHistory";
 import DeleteEntryButton from "@/components/DeleteEntryButton";
 import CashVerifiedToggle from "@/components/CashVerifiedToggle";
 import StoredQueryLink from "@/components/StoredQueryLink";
@@ -11,6 +19,7 @@ export default async function AdminEntryDetail({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireAdmin();
   const { id: idStr } = await params;
   const id = Number(idStr);
   if (!Number.isInteger(id)) notFound();
@@ -21,15 +30,11 @@ export default async function AdminEntryDetail({
       employee: { select: { name: true, username: true } },
       partner: { select: { name: true } },
       enteredBy: { select: { name: true } },
-      oilLines: true,
-      expenseLines: true,
-      salaryLines: true,
-      creditLines: true,
+      ...WITH_LINES,
       verifiedBy: { select: { name: true } },
-      audits: {
-        orderBy: { changedAt: "desc" },
-        include: { changedBy: { select: { name: true } } },
-      },
+      audits: { orderBy: { id: "desc" }, include: HISTORY_INCLUDE },
+      cashCount: { include: { countedBy: { select: { name: true } } } },
+      requests: { where: { status: "PENDING" }, include: REQUEST_INCLUDE },
     },
   });
   if (!entry) notFound();
@@ -48,51 +53,9 @@ export default async function AdminEntryDetail({
     select: { id: true, name: true },
   });
 
-  const s = (v: unknown) => String(toNum(v));
-
-  const initial: DailyEntryInitial = {
-    form: {
-      businessDate: isoDate(entry.businessDate),
-      shift: entry.shift,
-      product: entry.product,
-      employeeId: String(entry.employeeId),
-      partnerId: entry.partnerId ? String(entry.partnerId) : "NONE",
-      rate: s(entry.rate),
-      n1Open: s(entry.n1Open),
-      n1Close: s(entry.n1Close),
-      n2Open: s(entry.n2Open),
-      n2Close: s(entry.n2Close),
-      testLitres: s(entry.testLitres),
-      q2000: String(entry.q2000),
-      q500: String(entry.q500),
-      q200: String(entry.q200),
-      q100: String(entry.q100),
-      q50: String(entry.q50),
-      q20: String(entry.q20),
-      q10: String(entry.q10),
-      q5: String(entry.q5),
-      coins: s(entry.coins),
-      gpay: s(entry.gpay),
-      pos: s(entry.pos),
-      hppay: s(entry.hppay),
-    },
-    oil: entry.oilLines.map((l) => ({
-      name: l.name,
-      amount: s(l.amount),
-    })),
-    expenses: entry.expenseLines.map((l) => ({
-      description: l.description,
-      amount: s(l.amount),
-    })),
-    salary: entry.salaryLines.map((l) => ({
-      description: l.description,
-      amount: s(l.amount),
-    })),
-    credit: entry.creditLines.map((l) => ({
-      customer: l.customer,
-      amount: s(l.amount),
-    })),
-  };
+  const count = entry.cashCount;
+  const countedOff = count && !cashMatches(count.amount, entry.cashTotal);
+  const firstOff = count && !cashMatches(count.amount, count.sheetCash);
 
   return (
     <div className="pb-4">
@@ -135,41 +98,50 @@ export default async function AdminEntryDetail({
         </div>
       </div>
 
-      {entry.audits.length > 0 && (
-        <div className="mt-3 rounded-xl bg-surface p-4 shadow-soft ring-1 ring-border">
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">
-            Edit history ({entry.audits.length})
-          </h2>
-          <ul className="max-h-48 space-y-1 overflow-y-auto text-sm">
-            {entry.audits.map((a) => (
-              <li key={a.id} className="flex justify-between gap-2 text-muted">
-                <span>
-                  <span className="font-medium text-foreground">{a.field}</span>:{" "}
-                  {a.oldValue} → {a.newValue}
-                </span>
-                <span className="whitespace-nowrap text-xs text-faint">
-                  {a.changedBy.name} ·{" "}
-                  {a.changedAt.toLocaleDateString("en-IN", {
-                    day: "2-digit",
-                    month: "short",
-                  })}
-                </span>
-              </li>
-            ))}
-          </ul>
+      {count && (
+        <div
+          className="mt-3 rounded-xl bg-surface p-4 text-sm shadow-soft ring-1 ring-border"
+          data-testid="manager-count"
+        >
+          <p className={countedOff ? "font-semibold text-red-600 dark:text-red-400" : "text-foreground"}>
+            {count.countedBy.name} counted {inr(toNum(count.amount))}, {istDateTime(count.countedAt)}.
+            The sheet says {inr(toNum(entry.cashTotal))}.
+          </p>
+          {firstOff && !countedOff && (
+            <p className="mt-1 text-amber-700 dark:text-amber-300">
+              ⚠ The sheet said {inr(toNum(count.sheetCash))} at the time. It was changed to match
+              after the count — see the edit history.
+            </p>
+          )}
+          {entry.status !== "VERIFIED" && (
+            <div className="mt-2">
+              <ClearCountButton id={entry.id} />
+            </div>
+          )}
         </div>
       )}
 
+      {entry.requests.map((r) => (
+        <div key={r.id} className="mt-3">
+          <RequestCard request={r} base="/admin" />
+          <Link href="/admin/requests" className="mt-1 block px-1 text-sm text-accent hover:underline">
+            Accept or decline this request →
+          </Link>
+        </div>
+      ))}
+
+      <SheetHistory audits={entry.audits} />
+
       <p className="mt-3 px-1 text-xs text-muted">
         Opens in view-only mode — click <strong>Edit</strong> to change values. Edits
-        recompute all totals and are logged below. Current short/excess:{" "}
+        recompute all totals and are logged above. Current short/excess:{" "}
         {inr(toNum(entry.shortExcess))}
       </p>
 
       <DailyEntryForm
         mode="edit"
         entryId={entry.id}
-        initial={initial}
+        initial={formInitial(entry)}
         redirectTo="/admin"
         admin
         startLocked

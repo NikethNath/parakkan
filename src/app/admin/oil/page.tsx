@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { inr, toNum, istDateTimeShort, istToday, dayBoundsUTC, dayLabel } from "@/lib/format";
 import MasterListManager from "@/components/MasterListManager";
@@ -56,6 +57,7 @@ export default async function OilPage({
 }: {
   searchParams: Promise<{ date?: string }>;
 }) {
+  await requireAdmin();
   const sp = await searchParams;
   const today = istToday();
   const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? sp.date! : today;

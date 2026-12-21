@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { crisStatus } from "@/lib/crisCreds";
 import { toNum, isoDate } from "@/lib/format";
@@ -18,6 +19,7 @@ export default async function CrisPage({
 }: {
   searchParams: Promise<{ month?: string }>;
 }) {
+  await requireAdmin();
   const sp = await searchParams;
   const month = sp.month ?? isoDate(new Date()).slice(0, 7);
   const { start, end } = monthBounds(month);

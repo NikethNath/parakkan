@@ -4,6 +4,8 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { inr, litres, toNum } from "@/lib/format";
 import { shortExcessLabel } from "@/lib/calc";
+import { CHECK_FIELDS, fieldLabel } from "@/lib/sheetDiff";
+import { cashMatches } from "@/lib/cashCheck";
 import TopBar from "@/components/TopBar";
 
 export default async function EmployeeSheetDetail({
@@ -25,7 +27,11 @@ export default async function EmployeeSheetDetail({
       expenseLines: true,
       salaryLines: true,
       creditLines: true,
+      cashCount: { select: { amount: true } },
+      // Changes someone else made; the owner's own fixes are logged for the
+      // admin but aren't news to them.
       audits: {
+        where: { changedById: { not: user.uid }, field: { notIn: CHECK_FIELDS } },
         orderBy: { changedAt: "asc" },
         include: { changedBy: { select: { name: true } } },
       },
@@ -85,16 +91,24 @@ export default async function EmployeeSheetDetail({
 
         {entry.status === "VERIFIED" ? (
           <div className="rounded-xl bg-surface-2 p-3 text-center text-sm text-muted ring-1 ring-border">
-            🔒 Verified by the admin — this sheet is locked. Ask the admin if something
+            🔒 Cash verified — this sheet is locked. Ask the admin if something
             needs fixing.
           </div>
         ) : (
+          <>
+          {entry.cashCount && !cashMatches(entry.cashCount.amount, entry.cashTotal) && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              The cash the manager counted doesn&apos;t match this sheet. If you wrote the notes
+              or coins wrong, edit the sheet and correct them.
+            </div>
+          )}
           <Link
             href={`/employee/sheet/${entry.id}/edit`}
             className="block rounded-xl bg-accent px-4 py-3 text-center font-semibold text-white shadow-soft transition hover:bg-accent-strong"
           >
             ✏️ Edit this sheet
           </Link>
+          </>
         )}
 
         {/* Transparency: any admin edits to this sheet */}
@@ -126,7 +140,7 @@ export default async function EmployeeSheetDetail({
           </section>
         ) : (
           <section className="rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 p-3 text-sm text-emerald-800 dark:text-emerald-300">
-            No changes — exactly as you submitted.
+            Nobody else has changed this sheet.
           </section>
         )}
 
@@ -207,22 +221,4 @@ function Row({
 
 function Divider() {
   return <div className="my-1 border-t border-border" />;
-}
-
-const FIELD_LABELS: Record<string, string> = {
-  cashTotal: "Cash counted",
-  shortExcess: "Short / Excess",
-  fuelExpected: "Fuel expected",
-  oilTotal: "Oil total",
-  expensesTotal: "Expenses total",
-  salaryTotal: "Salary total",
-  creditTotal: "Credit total",
-  gpay: "GPay",
-  pos: "POS",
-  hppay: "HP Pay",
-  rate: "Rate",
-  testLitres: "Test litres",
-};
-function fieldLabel(f: string): string {
-  return FIELD_LABELS[f] ?? f;
 }

@@ -30,7 +30,9 @@ export default function CashVerifiedToggle({
         body: JSON.stringify({ verified: next }),
       });
       if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
         setOn(!next);
+        alert(d.error ?? "Could not update");
         return;
       }
       router.refresh();

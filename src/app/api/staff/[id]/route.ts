@@ -8,7 +8,7 @@ const updateSchema = z.object({
   name: z.string().trim().min(1).optional(),
   username: z.string().trim().toLowerCase().min(1).optional(),
   password: z.string().min(4).optional(),
-  role: z.enum(["EMPLOYEE", "ADMIN", "ACCOUNTANT"]).optional(),
+  role: z.enum(["EMPLOYEE", "ADMIN", "ACCOUNTANT", "MANAGER"]).optional(),
   phone: z.string().trim().optional(),
   active: z.boolean().optional(),
 });
@@ -107,6 +107,10 @@ export async function DELETE(
           uploads: true,
           salaryPayments: true,
           recordedPayments: true,
+          cashCounts: true,
+          changeRequests: true,
+          decidedRequests: true,
+          deletedSheets: true,
         },
       },
     },
@@ -118,7 +122,8 @@ export async function DELETE(
   const c = existing._count;
   const records =
     c.entries + c.partnerEntries + c.verifiedEntries + c.attendance +
-    c.audits + c.uploads + c.salaryPayments + c.recordedPayments;
+    c.audits + c.uploads + c.salaryPayments + c.recordedPayments +
+    c.cashCounts + c.changeRequests + c.decidedRequests + c.deletedSheets;
   if (records > 0) {
     // Archive: their sheets stay in the books under their name; the username
     // is mangled (kept unique) so a new hire can take the original one.

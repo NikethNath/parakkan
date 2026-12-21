@@ -22,8 +22,9 @@ function toDate(yyyyMmDd: string): Date {
 export async function POST(req: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-  // Accountants are read-only — they never submit sheets.
-  if (user.role === "ACCOUNTANT") {
+  // Accountants are read-only, and a manager who checks the cash must not be
+  // able to file the sheets it is checked against.
+  if (user.role === "ACCOUNTANT" || user.role === "MANAGER") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

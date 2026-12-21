@@ -41,12 +41,23 @@ against the oil company's official records and the bank statement, and audited.
   is split 50/50 and attendance is marked for both.
 - Submitting a sheet auto-marks attendance for that shift.
 
+**For the manager:**
+
+- Sees every sheet, but can't change a figure. They count the cash for each sheet
+  **before** the app shows what the sheet says, and can verify it only if the two
+  agree. A count can be entered once; a mismatch is settled by the staff member
+  correcting their own sheet, or by a change request an admin accepts.
+- Salary, bank, and CRIS comparisons are not shown.
+
 **For the owner/admin:**
 
 - A dashboard of all submissions with date-range filtering, verification status,
   and a "needs cash verification" queue.
 - Open any sheet, recount the cash, and **edit any value — every change is
   recorded in an immutable audit trail** alongside the employee's original figures.
+- **Change requests** — a manager's proposed corrections, each with old → new
+  values, the reason and the effect on short/excess, to accept or decline.
+  Deleting a sheet needs a reason and keeps a full copy with its history.
 - **CRIS reconciliation** — a headless-browser worker logs into HPCL's dealer
   portal on an hourly schedule, downloads the official Daily Sales and
   Transaction reports, and compares official per-pump totalizer readings and
@@ -162,7 +173,8 @@ The parts of this project I'm proudest of:
   real sheets.
 - **Every override is accountable.** Admins can change anything, but the
   employee's original values are never overwritten silently — each field change
-  is a row in an append-only audit table, shown on the sheet itself.
+  is a row in an append-only audit table, shown on the sheet itself. That covers
+  staff correcting their own sheet and every cash-verified tick, too.
 - **Reverse-engineered CRIS integration.** HPCL's dealer portal has no public
   API, enforces a single active session, and serves reports as Excel downloads.
   The Playwright worker logs in, pulls both daily reports, parses them, always
@@ -182,7 +194,9 @@ The parts of this project I'm proudest of:
 `User` (roles, monthly or per-shift pay) → `DailyEntry` (one attendant, one
 product, one shift; raw inputs + computed snapshot + status) → child lines
 (`OilLine`, `ExpenseLine`, `SalaryLine`, `CreditLine`) and `EntryAudit` (append-only
-change log). `Attendance` is auto-synced from sheets. `CrisDaily` /
+change log). `CashCount` is the manager's one count for a sheet, `ChangeRequest` a
+correction awaiting an admin, and `DeletedSheet` the kept copy of a removed sheet.
+`Attendance` is auto-synced from sheets. `CrisDaily` /
 `CrisPumpDaily` store the portal's official figures; `BankUpload` / `BankTxn`
 store parsed statement rows and their matches. `OutletExpense` /
 `OutletExpenseCategory` stand apart from all of that — the outlet's own running
@@ -216,7 +230,8 @@ documented in [DEPLOY.md](DEPLOY.md).
 ## Security
 
 - Passwords hashed with bcrypt; signed session cookies (`jose`); role-guarded
-  routes and API handlers.
+  routes and API handlers. The account is re-checked on every request, so
+  deactivating someone takes effect at once.
 - All inputs validated server-side with Zod; all money math recomputed
   server-side.
 - Portal credentials live only in environment variables / encrypted at rest —

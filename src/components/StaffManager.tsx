@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export type StaffRole = "EMPLOYEE" | "ADMIN" | "ACCOUNTANT";
+export type StaffRole = "EMPLOYEE" | "ADMIN" | "ACCOUNTANT" | "MANAGER";
 
 export type Staff = {
   id: number;
@@ -18,6 +18,7 @@ const roleLabel: Record<StaffRole, string> = {
   EMPLOYEE: "Employee",
   ADMIN: "Admin",
   ACCOUNTANT: "Accountant",
+  MANAGER: "Manager",
 };
 
 type FormState = {
@@ -179,6 +180,7 @@ export default function StaffManager({ initialStaff }: { initialStaff: Staff[] }
             <Field label="Role">
               <select value={form.role} onChange={(e) => set("role", e.target.value)} className={inp}>
                 <option value="EMPLOYEE">Employee</option>
+                <option value="MANAGER">Manager (counts cash, asks for changes)</option>
                 <option value="ADMIN">Admin</option>
                 <option value="ACCOUNTANT">Accountant (read-only summary)</option>
               </select>

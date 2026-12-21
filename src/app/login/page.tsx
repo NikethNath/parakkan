@@ -27,7 +27,13 @@ export default function LoginPage() {
         return;
       }
       router.replace(
-        data.role === "ADMIN" ? "/admin" : data.role === "ACCOUNTANT" ? "/accounts" : "/employee",
+        data.role === "ADMIN"
+          ? "/admin"
+          : data.role === "MANAGER"
+            ? "/manager"
+            : data.role === "ACCOUNTANT"
+              ? "/accounts"
+              : "/employee",
       );
       router.refresh();
     } catch {

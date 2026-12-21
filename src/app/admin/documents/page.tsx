@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { isoDate, istToday } from "@/lib/format";
 import DocumentIndex from "@/components/DocumentIndex";
@@ -11,6 +12,7 @@ import FolderManager from "@/components/FolderManager";
  * API route behind it checks the role itself.
  */
 export default async function DocumentsPage() {
+  await requireAdmin();
   const [folders, docs] = await Promise.all([
     prisma.docFolder.findMany({
       orderBy: { code: "asc" },

@@ -15,6 +15,16 @@ enum Role {
   EMPLOYEE
   ADMIN
   ACCOUNTANT
+  // Collects the cash from staff: sees every sheet, counts and verifies cash,
+  // and asks an admin for any correction — never changes a figure directly.
+  MANAGER
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  DECLINED
+  EXPIRED // the sheet changed after the request was made
 }
 
 enum PayType {
@@ -77,6 +87,10 @@ model User {
   outletExpenses   OutletExpense[]   @relation("RecordedOutletExpenses")
   documents        Document[]        @relation("CreatedDocuments")
   maintenanceTests MaintenanceTest[] @relation("RecordedMaintenanceTests")
+  cashCounts       CashCount[]
+  changeRequests   ChangeRequest[]   @relation("RequestedChanges")
+  decidedRequests  ChangeRequest[]   @relation("DecidedChanges")
+  deletedSheets    DeletedSheet[]
 }
 
 model DailyEntry {
@@ -116,8 +130,8 @@ model DailyEntry {
   coins Decimal @default(0) @db.Decimal(12, 2)
 
   // raw inputs — digital collections
-  gpay Decimal @default(0) @db.Decimal(12, 2)
-  pos  Decimal @default(0) @db.Decimal(12, 2)
+  gpay  Decimal @default(0) @db.Decimal(12, 2)
+  pos   Decimal @default(0) @db.Decimal(12, 2)
   // HP Pay — HPCL's own payment app. Kept apart from GPay/POS because it
   // settles through HPCL, not the bank's UPI/card channels.
   hppay Decimal @default(0) @db.Decimal(12, 2)
@@ -148,6 +162,8 @@ model DailyEntry {
   salaryLines  SalaryLine[]
   creditLines  CreditLine[]
   audits       EntryAudit[]
+  cashCount    CashCount?
+  requests     ChangeRequest[]
 
   @@unique([employeeId, businessDate, shift, product])
   @@index([businessDate])
@@ -282,15 +298,79 @@ model SalaryPayment {
 }
 
 model EntryAudit {
-  id          Int        @id @default(autoincrement())
-  entry       DailyEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  id          Int            @id @default(autoincrement())
+  entry       DailyEntry     @relation(fields: [entryId], references: [id], onDelete: Cascade)
   entryId     Int
-  changedBy   User       @relation(fields: [changedById], references: [id])
+  changedBy   User           @relation(fields: [changedById], references: [id])
   changedById Int
-  changedAt   DateTime   @default(now())
+  changedAt   DateTime       @default(now())
   field       String
   oldValue    String?
   newValue    String?
+  // Set when the change came from a manager's request an admin approved.
+  request     ChangeRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  requestId   Int?
+}
+
+/// The cash a manager physically counted for one sheet. One per sheet and never
+/// edited: a second try would let them type whatever the sheet says. Only an
+/// admin can clear it (logged in EntryAudit).
+model CashCount {
+  id          Int        @id @default(autoincrement())
+  entry       DailyEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  entryId     Int        @unique
+  countedBy   User       @relation(fields: [countedById], references: [id])
+  countedById Int
+  countedAt   DateTime   @default(now())
+  amount      Decimal    @db.Decimal(12, 2)
+  // What the sheet said at that moment. Differs from `amount` when the count
+  // didn't match, and stays that way even if the sheet is corrected later.
+  sheetCash   Decimal    @db.Decimal(12, 2)
+}
+
+/// A correction a manager asked for. Rows are never edited or removed by the
+/// person who asked — declined and expired ones stay as a record.
+model ChangeRequest {
+  id            Int           @id @default(autoincrement())
+  entry         DailyEntry    @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  entryId       Int
+  requestedBy   User          @relation("RequestedChanges", fields: [requestedById], references: [id])
+  requestedById Int
+  requestedAt   DateTime      @default(now())
+  reason        String
+  status        RequestStatus @default(PENDING)
+  // The whole proposed sheet, applied as-is on approval.
+  proposed      Json
+  // [{ field, oldValue, newValue }] as it stood when asked.
+  changes       Json
+  // Fingerprint of the sheet the request was made against (see sheetDiff.ts).
+  baseKey       String
+  decidedBy     User?         @relation("DecidedChanges", fields: [decidedById], references: [id])
+  decidedById   Int?
+  decidedAt     DateTime?
+  decisionNote  String?
+  audits        EntryAudit[]
+
+  @@index([status])
+  @@index([entryId])
+}
+
+/// What a deleted sheet looked like, history included. Kept apart from
+/// DailyEntry so no total can ever count it.
+model DeletedSheet {
+  id           Int      @id @default(autoincrement())
+  entryId      Int
+  businessDate DateTime @db.Date
+  shift        Shift
+  product      Product
+  employeeName String
+  reason       String
+  snapshot     Json
+  deletedBy    User     @relation(fields: [deletedById], references: [id])
+  deletedById  Int
+  deletedAt    DateTime @default(now())
+
+  @@index([businessDate])
 }
 
 model Attendance {

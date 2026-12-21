@@ -98,6 +98,7 @@ export default function DailyEntryForm({
   startLocked = false,
   deleteSlot,
   employees = [],
+  requestChange = false,
 }: {
   mode?: "create" | "edit";
   entryId?: number;
@@ -107,6 +108,8 @@ export default function DailyEntryForm({
   startLocked?: boolean;
   deleteSlot?: React.ReactNode;
   employees?: { id: number; name: string }[];
+  /** Manager: send the edited figures to an admin instead of saving them. */
+  requestChange?: boolean;
 } = {}) {
   const router = useRouter();
   const [form, setForm] = useState<FormState>(() => ({
@@ -120,6 +123,7 @@ export default function DailyEntryForm({
   const [error, setError] = useState<string | null>(null);
   const [issues, setIssues] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  const [reason, setReason] = useState("");
   // Admin entries open read-only so a value can't be nudged by accident; the
   // Edit button unlocks the form.
   const [locked, setLocked] = useState(startLocked);
@@ -236,12 +240,17 @@ export default function DailyEntryForm({
       // Whose sheet this is: chosen on a new sheet, and reassignable by an
       // admin on an existing one (the server ignores it from an employee edit).
       ...(ownerChoice ? { employeeId: Number(ownerChoice) } : {}),
+      ...(requestChange ? { reason } : {}),
     };
     try {
       const res = await fetch(
-        mode === "edit" ? `/api/entries/${entryId}` : "/api/entries",
+        requestChange
+          ? `/api/entries/${entryId}/requests`
+          : mode === "edit"
+            ? `/api/entries/${entryId}`
+            : "/api/entries",
         {
-          method: mode === "edit" ? "PATCH" : "POST",
+          method: mode === "edit" && !requestChange ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         },
@@ -280,7 +289,13 @@ export default function DailyEntryForm({
       onFocus={handleFieldFocus}
       className="mx-auto max-w-2xl space-y-4 p-4 pb-40"
     >
-      {mode === "edit" && (
+      {requestChange && (
+        <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 ring-1 ring-amber-300 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-500/30">
+          Change what is wrong, give the reason at the bottom and send it. The sheet stays as it is
+          until an admin accepts.
+        </div>
+      )}
+      {mode === "edit" && !requestChange && (
         <div
           className={
             "flex flex-wrap items-center justify-between gap-2 rounded-xl p-3 text-sm ring-1 " +
@@ -715,6 +730,22 @@ export default function DailyEntryForm({
       />
       </fieldset>
 
+      {requestChange && (
+        <Section title="Reason for the change">
+          <textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            required
+            minLength={5}
+            maxLength={500}
+            rows={3}
+            aria-label="Reason for the change"
+            placeholder="What went wrong, and how you know the right figure"
+            className={inputCls}
+          />
+        </Section>
+      )}
+
       {!locked && deleteSlot}
 
       {error && (
@@ -768,7 +799,11 @@ export default function DailyEntryForm({
                   disabled={saving}
                   className="rounded-lg bg-accent px-5 py-2.5 font-semibold text-white transition hover:bg-accent-strong disabled:opacity-60"
                 >
-                  {saving
+                  {requestChange
+                    ? saving
+                      ? "Sending…"
+                      : "Send request"
+                    : saving
                     ? "Saving…"
                     : mode === "edit"
                       ? "Save changes"
@@ -821,8 +856,8 @@ export default function DailyEntryForm({
               </div>
             </div>
             <p className="mt-3 text-xs text-muted">
-              Double-check your meter readings and cash count. Once the admin verifies this
-              sheet you won&apos;t be able to edit it.
+              Double-check your meter readings and cash count. Once the cash is verified
+              you won&apos;t be able to edit this sheet.
             </p>
             <div className="mt-4 flex gap-2">
               <button

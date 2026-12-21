@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { inr, toNum, istToday, dayBoundsUTC, dayLabel } from "@/lib/format";
 import AutoSubmitDate from "@/components/AutoSubmitDate";
@@ -11,6 +12,7 @@ export default async function ShortExcessPage({
 }: {
   searchParams: Promise<{ staff?: string; from?: string; to?: string }>;
 }) {
+  await requireAdmin();
   const sp = await searchParams;
   const today = istToday();
 

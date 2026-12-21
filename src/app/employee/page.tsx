@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import TopBar from "@/components/TopBar";
 import { inr, toNum } from "@/lib/format";
 import { shortExcessLabel } from "@/lib/calc";
+import { CHECK_FIELDS } from "@/lib/sheetDiff";
 
 export default async function EmployeeHome() {
   const user = await requireUser();
@@ -13,7 +14,11 @@ export default async function EmployeeHome() {
     take: 30,
     include: {
       partner: { select: { name: true } },
-      _count: { select: { audits: true } },
+      _count: {
+        select: {
+          audits: { where: { changedById: { not: user.uid }, field: { notIn: CHECK_FIELDS } } },
+        },
+      },
     },
   });
 
@@ -59,7 +64,7 @@ export default async function EmployeeHome() {
                           )}
                         </p>
                         <p className="text-xs text-muted">
-                          {e.status === "VERIFIED" ? "Verified by admin" : "Submitted"}
+                          {e.status === "VERIFIED" ? "Cash verified" : "Submitted"}
                           {e._count.audits > 0 && (
                             <span className="ml-1 font-medium text-amber-600 dark:text-amber-400">
                               · edited by admin

@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { inr, toNum, isoDate } from "@/lib/format";
 import { PAYTM_REPORT, bankFigureAt, bankFigureSelect, sumBankFigures } from "@/lib/bankFigures";
@@ -20,6 +21,7 @@ export default async function ReconcilePage({
 }: {
   searchParams: Promise<{ month?: string }>;
 }) {
+  await requireAdmin();
   const sp = await searchParams;
   const month = sp.month ?? isoDate(new Date()).slice(0, 7);
   const { start, end } = monthBounds(month);
