@@ -182,7 +182,7 @@ export default function StaffManager({ initialStaff }: { initialStaff: Staff[] }
             <Field label="Role">
               <select value={form.role} onChange={(e) => set("role", e.target.value)} className={inp}>
                 <option value="EMPLOYEE">Employee</option>
-                <option value="MANAGER">Manager (counts cash, asks for changes)</option>
+                <option value="MANAGER">Manager (verifies cash, asks for changes)</option>
                 <option value="ADMIN">Admin</option>
                 <option value="ACCOUNTANT">Accountant (read-only summary)</option>
               </select>

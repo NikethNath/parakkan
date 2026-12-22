@@ -1,9 +1,4 @@
 import type { Prisma } from "@prisma/client";
-import { toNum } from "@/lib/format";
-
-/** The manager's count and the sheet agree to the paisa. */
-export const cashMatches = (counted: unknown, sheetCash: unknown): boolean =>
-  Math.round(toNum(counted) * 100) === Math.round(toNum(sheetCash) * 100);
 
 /** Nobody checks cash on a sheet they had a hand in. */
 export const isOwnSheet = (
@@ -14,7 +9,7 @@ export const isOwnSheet = (
 /** Reads a sheet and holds it, so its cash can't change while it's checked. */
 export async function lockEntry(tx: Prisma.TransactionClient, id: number) {
   await tx.$queryRaw`SELECT "id" FROM "DailyEntry" WHERE "id" = ${id} FOR UPDATE`;
-  return tx.dailyEntry.findUnique({ where: { id }, include: { cashCount: true } });
+  return tx.dailyEntry.findUnique({ where: { id } });
 }
 
 /** Ticks or unticks "cash verified" and logs who did it. */

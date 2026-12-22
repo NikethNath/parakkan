@@ -5,7 +5,6 @@ import { prisma } from "@/lib/db";
 import { inr, litres, toNum } from "@/lib/format";
 import { shortExcessLabel } from "@/lib/calc";
 import { CHECK_FIELDS, fieldLabel } from "@/lib/sheetDiff";
-import { cashMatches } from "@/lib/cashCheck";
 import TopBar from "@/components/TopBar";
 
 export default async function EmployeeSheetDetail({
@@ -27,7 +26,6 @@ export default async function EmployeeSheetDetail({
       expenseLines: true,
       salaryLines: true,
       creditLines: true,
-      cashCount: { select: { amount: true } },
       // Changes someone else made; the owner's own fixes are logged for the
       // admin but aren't news to them.
       audits: {
@@ -95,20 +93,12 @@ export default async function EmployeeSheetDetail({
             needs fixing.
           </div>
         ) : (
-          <>
-          {entry.cashCount && !cashMatches(entry.cashCount.amount, entry.cashTotal) && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-              The cash the manager counted doesn&apos;t match this sheet. If you wrote the notes
-              or coins wrong, edit the sheet and correct them.
-            </div>
-          )}
           <Link
             href={`/employee/sheet/${entry.id}/edit`}
             className="block rounded-xl bg-accent px-4 py-3 text-center font-semibold text-white shadow-soft transition hover:bg-accent-strong"
           >
             ✏️ Edit this sheet
           </Link>
-          </>
         )}
 
         {/* Transparency: any admin edits to this sheet */}

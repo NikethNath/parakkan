@@ -145,5 +145,6 @@ export function fieldLabel(field: string): string {
   return LABELS[field] ?? field;
 }
 
-/** Audit rows about the cash check itself rather than the sheet's figures. */
+/** Audit rows about verifying the cash rather than the sheet's figures
+ *  (cashCount comes from counts managers used to enter). */
 export const CHECK_FIELDS = ["verified", "cashCount"];

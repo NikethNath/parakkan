@@ -45,9 +45,8 @@ against the oil company's official records and the bank statement, and audited.
 
 - Sees every sheet in full and can edit it, but the edit goes to an admin as a
   request. Until it is accepted, only the manager's own screens and totals show it.
-- Counts the cash for each sheet and can verify it only if the count agrees with
-  the sheet. A count can be entered once; a mismatch is settled by the staff member
-  correcting their own sheet, or by an accepted request.
+- Marks a sheet's cash verified (or unmarks it), like an admin — except on a
+  sheet they worked on themselves. Every tick is logged.
 - Can add employees, but not edit or remove accounts. Salary, bank, and CRIS
   comparisons are not shown.
 
@@ -196,7 +195,7 @@ The parts of this project I'm proudest of:
 `User` (roles, monthly or per-shift pay) → `DailyEntry` (one attendant, one
 product, one shift; raw inputs + computed snapshot + status) → child lines
 (`OilLine`, `ExpenseLine`, `SalaryLine`, `CreditLine`) and `EntryAudit` (append-only
-change log). `CashCount` is the manager's one count for a sheet, `ChangeRequest` a
+change log). `ChangeRequest` is a
 correction awaiting an admin, and `DeletedSheet` the kept copy of a removed sheet.
 `Attendance` is auto-synced from sheets. `CrisDaily` /
 `CrisPumpDaily` store the portal's official figures; `BankUpload` / `BankTxn`

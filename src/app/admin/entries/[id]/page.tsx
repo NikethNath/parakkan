@@ -3,11 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { toNum, inr, istDateTime } from "@/lib/format";
-import { cashMatches } from "@/lib/cashCheck";
 import { WITH_LINES } from "@/lib/entryEdit";
 import { formInitial } from "@/lib/entryForm";
 import DailyEntryForm from "@/components/DailyEntryForm";
-import { ClearCountButton } from "@/components/CashCountForm";
 import RequestCard, { REQUEST_INCLUDE } from "@/components/RequestCard";
 import SheetHistory, { HISTORY_INCLUDE } from "@/components/SheetHistory";
 import DeleteEntryButton from "@/components/DeleteEntryButton";
@@ -33,7 +31,6 @@ export default async function AdminEntryDetail({
       ...WITH_LINES,
       verifiedBy: { select: { name: true } },
       audits: { orderBy: { id: "desc" }, include: HISTORY_INCLUDE },
-      cashCount: { include: { countedBy: { select: { name: true } } } },
       requests: { where: { status: "PENDING" }, include: REQUEST_INCLUDE },
     },
   });
@@ -52,10 +49,6 @@ export default async function AdminEntryDetail({
     orderBy: { name: "asc" },
     select: { id: true, name: true },
   });
-
-  const count = entry.cashCount;
-  const countedOff = count && !cashMatches(count.amount, entry.cashTotal);
-  const firstOff = count && !cashMatches(count.amount, count.sheetCash);
 
   return (
     <div className="pb-4">
@@ -97,29 +90,6 @@ export default async function AdminEntryDetail({
           <CashVerifiedToggle id={entry.id} verified={entry.status === "VERIFIED"} />
         </div>
       </div>
-
-      {count && (
-        <div
-          className="mt-3 rounded-xl bg-surface p-4 text-sm shadow-soft ring-1 ring-border"
-          data-testid="manager-count"
-        >
-          <p className={countedOff ? "font-semibold text-red-600 dark:text-red-400" : "text-foreground"}>
-            {count.countedBy.name} counted {inr(toNum(count.amount))}, {istDateTime(count.countedAt)}.
-            The sheet says {inr(toNum(entry.cashTotal))}.
-          </p>
-          {firstOff && !countedOff && (
-            <p className="mt-1 text-amber-700 dark:text-amber-300">
-              ⚠ The sheet said {inr(toNum(count.sheetCash))} at the time. It was changed to match
-              after the count — see the edit history.
-            </p>
-          )}
-          {entry.status !== "VERIFIED" && (
-            <div className="mt-2">
-              <ClearCountButton id={entry.id} />
-            </div>
-          )}
-        </div>
-      )}
 
       {entry.requests.map((r) => (
         <div key={r.id} className="mt-3">

@@ -3,7 +3,6 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { inr, toNum, istDateTimeShort, istToday, isoDate, dayBoundsUTC, dayLabel } from "@/lib/format";
 import { shortExcessLabel } from "@/lib/calc";
-import { cashMatches } from "@/lib/cashCheck";
 import AutoSubmitDate from "@/components/AutoSubmitDate";
 import DeletedSheets from "@/components/DeletedSheets";
 
@@ -52,7 +51,6 @@ export default async function SubmissionsPage({
     include: {
       employee: { select: { name: true } },
       partner: { select: { name: true } },
-      cashCount: { select: { amount: true, sheetCash: true } },
     },
   });
 
@@ -65,7 +63,6 @@ export default async function SubmissionsPage({
         include: {
       employee: { select: { name: true } },
       partner: { select: { name: true } },
-      cashCount: { select: { amount: true, sheetCash: true } },
     },
       })
     : [];
@@ -157,13 +154,7 @@ export default async function SubmissionsPage({
                       · {e.shift === "MORNING" ? "Morning" : "Evening"} · {e.employee.name}
                       {e.partner ? ` + ${e.partner.name}` : ""} · {e.product}
                     </span>
-                    <span className="flex flex-wrap items-center justify-end gap-2">
-                      {e.cashCount && !cashMatches(e.cashCount.amount, e.cashTotal) && (
-                        <span className="font-medium text-red-600 dark:text-red-400">
-                          manager&apos;s count is off by{" "}
-                          {inr(Math.abs(toNum(e.cashCount.amount) - toNum(e.cashTotal)))}
-                        </span>
-                      )}
+                    <span className="flex items-center gap-2 whitespace-nowrap">
                       {lbl !== "BALANCED" && (
                         <span
                           className={
@@ -299,14 +290,6 @@ export default async function SubmissionsPage({
                         ) : (
                           <span title="Not yet verified" className="text-faint">
                             —
-                          </span>
-                        )}
-                        {e.cashCount && !cashMatches(e.cashCount.amount, e.cashCount.sheetCash) && (
-                          <span
-                            title={`The manager counted ${inr(toNum(e.cashCount.amount))} when the sheet said ${inr(toNum(e.cashCount.sheetCash))}`}
-                            className="ml-1 text-amber-600 dark:text-amber-400"
-                          >
-                            ⚠
                           </span>
                         )}
                       </td>

@@ -3,7 +3,6 @@ import { requireManager } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { dayBoundsUTC, dayLabel, inr, istDateTimeShort, istToday, toNum } from "@/lib/format";
 import { shortExcessLabel } from "@/lib/calc";
-import { cashMatches } from "@/lib/cashCheck";
 import { WITH_LINES } from "@/lib/entryEdit";
 import { asManagerSees, PENDING_REQUESTS } from "@/lib/managerView";
 import { rangeOrRecent } from "@/lib/dateRange";
@@ -13,7 +12,6 @@ const include = {
   ...WITH_LINES,
   employee: { select: { name: true } },
   partner: { select: { name: true } },
-  cashCount: { select: { amount: true } },
   requests: PENDING_REQUESTS,
 };
 
@@ -43,13 +41,10 @@ export default async function ManagerSubmissions({
   ]);
   type Entry = (typeof entries)[number];
 
-  const state = (e: Entry) => {
-    if (e.status === "VERIFIED") return { text: "Verified ✓", cls: "text-emerald-600 dark:text-emerald-400" };
-    if (!e.cashCount) return { text: "Count cash", cls: "text-amber-700 dark:text-amber-300" };
-    return cashMatches(e.cashCount.amount, e.cashTotal)
-      ? { text: "Matches now — verify", cls: "text-emerald-600 dark:text-emerald-400" }
-      : { text: "Doesn't match", cls: "text-red-600 dark:text-red-400" };
-  };
+  const state = (e: Entry) =>
+    e.status === "VERIFIED"
+      ? { text: "Verified ✓", cls: "text-emerald-600 dark:text-emerald-400" }
+      : { text: "Not verified", cls: "text-amber-700 dark:text-amber-300" };
 
   const rows = entries.map((e) => ({ e, seen: asManagerSees(e) }));
   const results = rows.map((r) => r.seen.totals.shortExcess);
@@ -63,7 +58,7 @@ export default async function ManagerSubmissions({
       {waiting.length > 0 && (
         <section className="rounded-xl border border-amber-300 bg-amber-50 p-4 shadow-soft dark:border-amber-500/30 dark:bg-amber-500/10">
           <h2 className="mb-2 text-sm font-semibold text-amber-800 dark:text-amber-300">
-            {waiting.length} sheet{waiting.length === 1 ? "" : "s"} waiting for the cash check
+            {waiting.length} sheet{waiting.length === 1 ? "" : "s"} waiting for cash verification
           </h2>
           <ul className="divide-y divide-amber-200/70 dark:divide-amber-500/20">
             {waiting.map((e) => {

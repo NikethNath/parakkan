@@ -317,9 +317,8 @@ model EntryAudit {
   requestId   Int?
 }
 
-/// The cash a manager physically counted for one sheet. One per sheet and never
-/// edited: a second try would let them type whatever the sheet says. Only an
-/// admin can clear it (logged in EntryAudit).
+/// A manager's cash count for one sheet. No longer collected — managers verify
+/// with the same button as admins — but kept so earlier counts aren't lost.
 model CashCount {
   id          Int        @id @default(autoincrement())
   entry       DailyEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
