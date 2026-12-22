@@ -7,7 +7,24 @@ on:
   workflow_dispatch: {} # lets you also trigger it manually from the Actions tab
 
 jobs:
+  # Type-check and unit-test on GitHub's runner, which has the memory for it.
+  # The droplet's build skips its own type check, so this is the gate: if it
+  # fails, nothing is deployed and the live site stays as it was.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx tsc --noEmit
+      - run: npm test
+
   deploy:
+    needs: check
     runs-on: ubuntu-latest
     steps:
       - name: Pull + rebuild on the server

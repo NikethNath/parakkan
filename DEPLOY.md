@@ -158,6 +158,9 @@ Migrations run automatically; your data is preserved in the `pgdata` volume.
 
 ## Auto-deploy on `git push` (GitHub Actions)
 `.github/workflows/deploy.yml` SSHes into the droplet and rebuilds on every push to `main`.
+It first type-checks and runs the unit tests on GitHub's own machine, and deploys
+only if they pass. The droplet's build then skips its own type check, which needs
+more memory than a 1 GB server has.
 One-time setup:
 1. **Let the droplet pull a private repo unattended:**
    ```bash

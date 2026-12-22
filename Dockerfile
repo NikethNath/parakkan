@@ -19,8 +19,10 @@ COPY package.json package-lock.json* ./
 RUN npm ci && npm cache clean --force
 
 # Build the app (package.json "build" runs `prisma generate && next build`).
+# Types were already checked by the deploy workflow; checking them again here
+# runs the 1 GB server out of memory (see next.config).
 COPY . .
-RUN npm run build
+RUN SKIP_TYPECHECK=1 npm run build
 
 EXPOSE 3000
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
